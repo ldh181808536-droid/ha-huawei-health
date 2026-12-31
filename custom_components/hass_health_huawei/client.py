@@ -702,7 +702,8 @@ class HuaweiHealthClient:
 
         getHealthData 同样受 10 天窗口限制，所以按 day_windows 分块；
         该端点的 dataId 恒为 0，不能沿用 _by_time_range 的 dataId 去重。
-        体成分按自然人（subUser）区分：None/空 = 本人，其他哈希 = 家庭共享成员。
+        体成分按自然人（subUser）区分：None = 全部成员，"" = 本人，
+        其他哈希 = 该家庭共享成员；未归属的访客称重（-1）始终跳过。
         """
         end_day = today or date.today()
         end = day_int(end_day)
@@ -910,17 +911,23 @@ def body_measurements(records: Iterable[dict], *, tz: tzinfo | None = None,
     每条记录通常只有一个 ``WEIGHT_BODYFAT_BROAD`` 采样点，``value`` 是 JSON
     字符串；早年/不完整的记录只带 bodyWeight、bmi、height、impedance，
     完整称重才带 bodyFatRate、muscleMass、moisture 等全部成分字段。
+
+    体成分按自然人（subUser）区分：空 = 本人，其它哈希 = 家庭共享成员；
+    ``-1`` 是未归属的访客称重，直接忽略。``sub_user=None`` 返回所有成员，
+    传 ``""`` 只要本人，传哈希只要该成员。
     """
-    wanted = (sub_user or "").strip()
+    wanted = None if sub_user is None else str(sub_user).strip()
     out: list[dict] = []
     seen: set[Any] = set()
     for record in records:
         if not isinstance(record, dict):
             continue
         owner = record.get("subUser")
-        # 云端用空的 subUser 标记本人记录；-1 是未归属的访客称重。
-        owner_key = "" if owner in (None, "", -1, "-1") else str(owner)
-        if owner_key != wanted:
+        if owner in (-1, "-1"):
+            continue
+        # 云端用空的 subUser 标记本人记录。
+        owner_key = "" if owner in (None, "") else str(owner)
+        if wanted is not None and owner_key != wanted:
             continue
         record_id = record.get("recordId")
         for point in record.get("samplePoints") or []:
@@ -950,7 +957,7 @@ def body_measurements(records: Iterable[dict], *, tz: tzinfo | None = None,
                 "timestamp": stamp,
                 "date": local.date().isoformat(),
                 "measured_at": local.strftime("%Y-%m-%d %H:%M"),
-                "sub_user": owner_key or None,
+                "sub_user": owner_key,
                 "device_code": record.get("deviceCode"),
             }
             for cloud_key, name in BODY_FIELDS.items():
@@ -963,23 +970,26 @@ def body_measurements(records: Iterable[dict], *, tz: tzinfo | None = None,
     return out
 
 
-def latest_body_metrics(records: Iterable[dict]) -> dict[str, dict]:
-    """每个体成分指标各自最近一次有效读数。
+def latest_body_metrics(records: Iterable[dict]) -> dict[str, dict[str, dict]]:
+    """按成员（subUser）分组，每个体成分指标各取最近一次有效读数。
 
     同一次称重里并非每项都有值（基础记录缺体脂率等），所以按字段分别
-    取最新，而不是整体取最后一条记录。
+    取最新，而不是整体取最后一条记录。返回 ``{sub_user: {指标: 读数}}``，
+    本人的 sub_user 是空字符串。
     """
-    latest: dict[str, dict] = {}
+    latest: dict[str, dict[str, dict]] = {}
     for record in records:
         stamp = record.get("timestamp")
         if stamp is None:
             continue
+        person = str(record.get("sub_user") or "")
+        bucket = latest.setdefault(person, {})
         for name, value in record.items():
             if name in _BODY_META_KEYS or value is None:
                 continue
-            previous = latest.get(name)
+            previous = bucket.get(name)
             if previous is None or stamp >= previous["timestamp"]:
-                latest[name] = {
+                bucket[name] = {
                     "value": value,
                     "timestamp": stamp,
                     "measured_at": record.get("measured_at"),

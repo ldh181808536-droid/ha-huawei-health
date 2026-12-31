@@ -204,7 +204,7 @@
           "device_code": "deviceCode of one device (0 = whole account)",
           "enable_body_composition": "Poll body scale data (getHealthData type 8)",
           "body_days": "How many days back to look for weigh-ins",
-          "body_sub_user": "Family member subUser (empty = self)"
+          "body_sub_user": "Only show one member's subUser (empty = all members)"
         },
         "data_description": {
           "update_interval": "Below 5 minutes is pointless: the app cloud only moves when a watch or phone syncs.",
@@ -215,7 +215,7 @@
           "enable_health_metrics": "Turn off if no device measures heart rate or sleep.",
           "enable_body_composition": "Weight and body composition from a Huawei/Honor body-fat scale; turn off if you have none.",
           "body_days": "Weigh-ins are not daily; body composition is read in 10-day windows, so 90 days is nine requests.",
-          "body_sub_user": "For family-shared members only: paste the member's subUser id from the app; empty shows only your own weigh-ins."
+          "body_sub_user": "Leave empty to create sensors for every family member automatically (one device per subUser); fill in one member's subUser hash to show only that member's weigh-ins."
         }
       }
     }

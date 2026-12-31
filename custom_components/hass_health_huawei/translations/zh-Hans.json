@@ -204,7 +204,7 @@
           "device_code": "单个设备的 deviceCode（0 = 整个账号）",
           "enable_body_composition": "轮询体脂秤数据（getHealthData type 8）",
           "body_days": "回溯多少天查找称重记录",
-          "body_sub_user": "家庭成员 subUser（留空 = 本人）"
+          "body_sub_user": "只显示指定成员的 subUser（留空 = 全部成员）"
         },
         "data_description": {
           "update_interval": "低于 5 分钟没有意义：App 云端只有在手表或手机同步时才会更新。",
@@ -215,7 +215,7 @@
           "enable_health_metrics": "如果没有测量心率或睡眠的设备，可关闭。",
           "enable_body_composition": "华为/荣耀体脂秤的体重与体成分；没有体脂秤可关闭。",
           "body_days": "称重不是每天都有；体成分按 10 天窗口读取，90 天即九次请求。",
-          "body_sub_user": "只用于家庭共享成员：填 App 里该成员的 subUser 标识；留空只显示本人的称重。"
+          "body_sub_user": "留空时自动为每个家庭成员分别创建一套体脂秤传感器（按 subUser 分设备）；填某成员的 subUser 哈希则只看该成员的称重。"
         }
       }
     }

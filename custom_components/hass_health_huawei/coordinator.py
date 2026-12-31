@@ -78,8 +78,8 @@ class HuaweiHealthData:
         return (self.coordinator.data or {}).get("sessions") or []
 
     @property
-    def body(self) -> dict[str, dict]:
-        """体脂秤各体成分指标的最近一次读数（metric -> value/timestamp/...）。"""
+    def body(self) -> dict[str, dict[str, dict]]:
+        """体脂秤按成员分组的最新读数：{sub_user: {指标: 读数}}，本人键为 ""。"""
         return (self.coordinator.data or {}).get("body") or {}
 
 
@@ -156,12 +156,13 @@ class HuaweiHealthCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
             run("workouts", fetch_sessions, lambda rows: workouts.extend(rows))
 
-        body: dict[str, dict] = {}
+        body: dict[str, dict[str, dict]] = {}
         if entry.options.get(CONF_ENABLE_BODY, True):
             body_days = int(entry.options.get(CONF_BODY_DAYS) or DEFAULT_BODY_DAYS)
+            # 留空 = 读取全部家庭成员，按 subUser 分开存放；填了则只看该成员。
             sub_user = str(entry.options.get(CONF_BODY_SUB_USER) or "").strip() or None
 
-            def fetch_body() -> dict[str, dict]:
+            def fetch_body() -> dict[str, dict[str, dict]]:
                 return latest_body_metrics(self.client.body_records(
                     body_days, today=today, tz=tz, sub_user=sub_user))
 

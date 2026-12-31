@@ -22,11 +22,12 @@ from homeassistant.const import (
     UnitOfTime,
 )
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.util import dt as dt_util
 
 from . import HuaweiHealthConfigEntry
-from .const import SPORT_TYPES
+from .const import DOMAIN, SPORT_TYPES
 from .coordinator import HuaweiHealthData
 from .entity import HuaweiHealthEntity
 
@@ -126,29 +127,25 @@ def _days_left(data: HuaweiHealthData) -> float | None:
     return None if not deadline else round((deadline - time.time()) / 86400, 1)
 
 
-def body_value(metric: str) -> Callable[[HuaweiHealthData], Any]:
-    """体脂秤某项指标的数值；每项各自取最近一次有效读数。"""
-
-    def get(data: HuaweiHealthData) -> Any:
-        entry = data.body.get(metric)
-        return None if entry is None else entry.get("value")
-
-    return get
-
-
-def body_attributes(metric: str) -> Callable[[HuaweiHealthData], dict[str, Any]]:
-    """该项读数的称重时间——体脂率等只在完整称重里出现，可能比体重旧。"""
-
-    def get(data: HuaweiHealthData) -> dict[str, Any]:
-        entry = data.body.get(metric)
-        if not entry:
-            return {}
-        return {
-            "measured_at": entry.get("measured_at"),
-            "device_code": entry.get("device_code"),
-        }
-
-    return get
+# 体脂秤传感器 key → 云端体成分指标名（data["body"][成员][指标]）。
+BODY_METRICS: dict[str, str] = {
+    "body_weight": "weight",
+    "body_bmi": "bmi",
+    "body_fat_rate": "body_fat_rate",
+    "body_fat_mass": "body_fat_mass",
+    "body_muscle_mass": "muscle_mass",
+    "body_skeletal_muscle_mass": "skeletal_muscle_mass",
+    "body_moisture_rate": "moisture_rate",
+    "body_moisture_mass": "moisture_mass",
+    "body_bone_salt": "bone_salt",
+    "body_visceral_fat_level": "visceral_fat_level",
+    "body_basal_metabolism": "basal_metabolism",
+    "body_protein_rate": "protein_rate",
+    "body_score": "body_score",
+    "body_age": "body_age",
+    "body_heart_rate": "body_heart_rate",
+    "body_impedance": "impedance",
+}
 
 
 def _token_dates(data: HuaweiHealthData) -> dict[str, Any]:
@@ -325,86 +322,67 @@ DESCRIPTIONS: tuple[HuaweiSensorDescription, ...] = (
         key="body_weight", translation_key="body_weight",
         device_class=SensorDeviceClass.WEIGHT,
         native_unit_of_measurement=UnitOfMass.KILOGRAMS,
-        suggested_display_precision=1, state_class=SensorStateClass.MEASUREMENT,
-        value=body_value("weight"), attributes=body_attributes("weight")),
+        suggested_display_precision=1, state_class=SensorStateClass.MEASUREMENT),
     HuaweiSensorDescription(
         key="body_bmi", translation_key="body_bmi",
         native_unit_of_measurement=UNIT_BMI,
-        suggested_display_precision=1, state_class=SensorStateClass.MEASUREMENT,
-        value=body_value("bmi"), attributes=body_attributes("bmi")),
+        suggested_display_precision=1, state_class=SensorStateClass.MEASUREMENT),
     HuaweiSensorDescription(
         key="body_fat_rate", translation_key="body_fat_rate",
         native_unit_of_measurement=PERCENTAGE,
-        suggested_display_precision=1, state_class=SensorStateClass.MEASUREMENT,
-        value=body_value("body_fat_rate"), attributes=body_attributes("body_fat_rate")),
+        suggested_display_precision=1, state_class=SensorStateClass.MEASUREMENT),
     HuaweiSensorDescription(
         key="body_fat_mass", translation_key="body_fat_mass",
         native_unit_of_measurement=UnitOfMass.KILOGRAMS,
-        suggested_display_precision=2, state_class=SensorStateClass.MEASUREMENT,
-        value=body_value("body_fat_mass"), attributes=body_attributes("body_fat_mass")),
+        suggested_display_precision=2, state_class=SensorStateClass.MEASUREMENT),
     HuaweiSensorDescription(
         key="body_muscle_mass", translation_key="body_muscle_mass",
         native_unit_of_measurement=UnitOfMass.KILOGRAMS,
-        suggested_display_precision=1, state_class=SensorStateClass.MEASUREMENT,
-        value=body_value("muscle_mass"), attributes=body_attributes("muscle_mass")),
+        suggested_display_precision=1, state_class=SensorStateClass.MEASUREMENT),
     HuaweiSensorDescription(
         key="body_skeletal_muscle_mass", translation_key="body_skeletal_muscle_mass",
         native_unit_of_measurement=UnitOfMass.KILOGRAMS,
-        suggested_display_precision=1, state_class=SensorStateClass.MEASUREMENT,
-        value=body_value("skeletal_muscle_mass"),
-        attributes=body_attributes("skeletal_muscle_mass")),
+        suggested_display_precision=1, state_class=SensorStateClass.MEASUREMENT),
     HuaweiSensorDescription(
         key="body_moisture_rate", translation_key="body_moisture_rate",
         native_unit_of_measurement=PERCENTAGE,
-        suggested_display_precision=1, state_class=SensorStateClass.MEASUREMENT,
-        value=body_value("moisture_rate"), attributes=body_attributes("moisture_rate")),
+        suggested_display_precision=1, state_class=SensorStateClass.MEASUREMENT),
     HuaweiSensorDescription(
         key="body_moisture_mass", translation_key="body_moisture_mass",
         native_unit_of_measurement=UnitOfMass.KILOGRAMS,
-        suggested_display_precision=2, state_class=SensorStateClass.MEASUREMENT,
-        value=body_value("moisture_mass"), attributes=body_attributes("moisture_mass")),
+        suggested_display_precision=2, state_class=SensorStateClass.MEASUREMENT),
     HuaweiSensorDescription(
         key="body_bone_salt", translation_key="body_bone_salt",
         native_unit_of_measurement=UnitOfMass.KILOGRAMS,
-        suggested_display_precision=2, state_class=SensorStateClass.MEASUREMENT,
-        value=body_value("bone_salt"), attributes=body_attributes("bone_salt")),
+        suggested_display_precision=2, state_class=SensorStateClass.MEASUREMENT),
     HuaweiSensorDescription(
         key="body_visceral_fat_level", translation_key="body_visceral_fat_level",
         native_unit_of_measurement=UNIT_LEVEL,
-        suggested_display_precision=1, state_class=SensorStateClass.MEASUREMENT,
-        value=body_value("visceral_fat_level"),
-        attributes=body_attributes("visceral_fat_level")),
+        suggested_display_precision=1, state_class=SensorStateClass.MEASUREMENT),
     HuaweiSensorDescription(
         key="body_basal_metabolism", translation_key="body_basal_metabolism",
         native_unit_of_measurement=UNIT_KCAL_DAY,
-        suggested_display_precision=0, state_class=SensorStateClass.MEASUREMENT,
-        value=body_value("basal_metabolism"),
-        attributes=body_attributes("basal_metabolism")),
+        suggested_display_precision=0, state_class=SensorStateClass.MEASUREMENT),
     HuaweiSensorDescription(
         key="body_protein_rate", translation_key="body_protein_rate",
         native_unit_of_measurement=PERCENTAGE,
-        suggested_display_precision=1, state_class=SensorStateClass.MEASUREMENT,
-        value=body_value("protein_rate"), attributes=body_attributes("protein_rate")),
+        suggested_display_precision=1, state_class=SensorStateClass.MEASUREMENT),
     HuaweiSensorDescription(
         key="body_score", translation_key="body_score",
         native_unit_of_measurement=UNIT_SCORE,
-        suggested_display_precision=0, state_class=SensorStateClass.MEASUREMENT,
-        value=body_value("body_score"), attributes=body_attributes("body_score")),
+        suggested_display_precision=0, state_class=SensorStateClass.MEASUREMENT),
     HuaweiSensorDescription(
         key="body_age", translation_key="body_age",
         native_unit_of_measurement=UNIT_YEARS,
-        suggested_display_precision=0, state_class=SensorStateClass.MEASUREMENT,
-        value=body_value("body_age"), attributes=body_attributes("body_age")),
+        suggested_display_precision=0, state_class=SensorStateClass.MEASUREMENT),
     HuaweiSensorDescription(
         key="body_heart_rate", translation_key="body_heart_rate",
         native_unit_of_measurement=UNIT_BPM, state_class=SensorStateClass.MEASUREMENT,
-        entity_registry_enabled_default=False,
-        value=body_value("body_heart_rate"), attributes=body_attributes("body_heart_rate")),
+        entity_registry_enabled_default=False),
     HuaweiSensorDescription(
         key="body_impedance", translation_key="body_impedance",
         native_unit_of_measurement=UNIT_OHM, state_class=SensorStateClass.MEASUREMENT,
-        entity_registry_enabled_default=False,
-        value=body_value("impedance"), attributes=body_attributes("impedance")),
+        entity_registry_enabled_default=False),
     # ── 会话健康度：那个告诉你何时需要重新登录的数字 ──────────────────────
     HuaweiSensorDescription(
         key="relogin_in", translation_key="relogin_in",
@@ -422,6 +400,27 @@ async def async_setup_entry(hass: HomeAssistant,
     async_add_entities(HuaweiHealthSensor(description, data)
                        for description in DESCRIPTIONS)
 
+    # 家庭成员的体脂秤传感器按需创建：coordinator 刷新时若发现新的 subUser
+    # （例如家人第一次上秤），就立即补建一整套 body_* 实体。
+    known_people: set[str] = set()
+
+    def add_new_people(*_args: Any) -> None:
+        new_entities: list[HuaweiHealthSensor] = []
+        for person in list(data.body):
+            if not person or person in known_people:
+                continue
+            known_people.add(person)
+            new_entities.extend(
+                HuaweiHealthSensor(description, data, person=person)
+                for description in DESCRIPTIONS
+                if description.key in BODY_METRICS
+            )
+        if new_entities:
+            async_add_entities(new_entities)
+
+    add_new_people()
+    entry.async_on_unload(data.coordinator.async_add_listener(add_new_people))
+
 
 class HuaweiHealthSensor(HuaweiHealthEntity, SensorEntity):
     entity_description: HuaweiSensorDescription
@@ -431,16 +430,48 @@ class HuaweiHealthSensor(HuaweiHealthEntity, SensorEntity):
     _unrecorded_attributes = frozenset({"segments"})
 
     def __init__(self, description: HuaweiSensorDescription,
-                 data: HuaweiHealthData) -> None:
+                 data: HuaweiHealthData, person: str = "") -> None:
         super().__init__(data)
         self.entity_description = description
-        self._attr_unique_id = f"{data.entry.entry_id}_{description.key}"
+        # 体脂秤按人区分：person="" 是账号本人（沿用原实体），其余是家庭成员 subUser。
+        self._person = person
+        self._body_metric = BODY_METRICS.get(description.key)
+        if person:
+            short = person[:8]
+            self._attr_unique_id = (
+                f"{data.entry.entry_id}_body_{short}_{description.key}")
+            self._attr_device_info = DeviceInfo(
+                identifiers={(DOMAIN, f"{data.entry.entry_id}_scale_{short}")},
+                name=f"Huawei Scale {short}",
+                manufacturer="Huawei",
+                model="Body Fat Scale",
+                entry_type=DeviceEntryType.SERVICE,
+            )
+        else:
+            self._attr_unique_id = f"{data.entry.entry_id}_{description.key}"
         # translation_key 来自 description，所以名称放在 translations/ 中
+
+    def _person_body(self) -> dict[str, dict]:
+        return (self._data.body or {}).get(self._person) or {}
 
     @property
     def native_value(self) -> Any:
+        if self._body_metric is not None:
+            entry = self._person_body().get(self._body_metric)
+            return None if entry is None else entry.get("value")
         return self.entity_description.value(self._data)
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
+        if self._body_metric is not None:
+            entry = self._person_body().get(self._body_metric)
+            if not entry:
+                return {}
+            attrs: dict[str, Any] = {
+                "measured_at": entry.get("measured_at"),
+                "device_code": entry.get("device_code"),
+            }
+            if self._person:
+                attrs["sub_user"] = self._person
+            return attrs
         return self.entity_description.attributes(self._data)
