@@ -22,6 +22,7 @@ from .client import (
     HuaweiError,
     HuaweiHealthClient,
     Tokens,
+    body_weight_series,
     daily_totals,
     latest_body_metrics,
 )
@@ -81,6 +82,16 @@ class HuaweiHealthData:
     def body(self) -> dict[str, dict[str, dict]]:
         """体脂秤按成员分组的最新读数：{sub_user: {指标: 读数}}，本人键为 ""。"""
         return (self.coordinator.data or {}).get("body") or {}
+
+    @property
+    def body_history(self) -> dict[str, list[dict]]:
+        """按成员分组的体重曲线：{sub_user: [{"t": epoch_ms, "w": kg}, ...]}。"""
+        return (self.coordinator.data or {}).get("body_history") or {}
+
+    @property
+    def body_names(self) -> dict[str, str]:
+        """体脂秤家庭成员昵称：{subUser(UUID): 名字}。"""
+        return (self.coordinator.data or {}).get("body_names") or {}
 
 
 class HuaweiHealthCoordinator(DataUpdateCoordinator[dict[str, Any]]):
@@ -157,16 +168,28 @@ class HuaweiHealthCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             run("workouts", fetch_sessions, lambda rows: workouts.extend(rows))
 
         body: dict[str, dict[str, dict]] = {}
+        body_history: dict[str, list[dict]] = {}
+        body_names: dict[str, str] = {}
         if entry.options.get(CONF_ENABLE_BODY, True):
             body_days = int(entry.options.get(CONF_BODY_DAYS) or DEFAULT_BODY_DAYS)
             # 留空 = 读取全部家庭成员，按 subUser 分开存放；填了则只看该成员。
             sub_user = str(entry.options.get(CONF_BODY_SUB_USER) or "").strip() or None
 
-            def fetch_body() -> dict[str, dict[str, dict]]:
-                return latest_body_metrics(self.client.body_records(
-                    body_days, today=today, tz=tz, sub_user=sub_user))
+            def fetch_body() -> tuple[dict[str, dict[str, dict]], dict[str, list[dict]]]:
+                rows = self.client.body_records(
+                    body_days, today=today, tz=tz, sub_user=sub_user)
+                return latest_body_metrics(rows), body_weight_series(rows)
 
-            run("body_composition", fetch_body, lambda metrics: body.update(metrics))
+            def merge_body(result: tuple[dict[str, dict[str, dict]],
+                                         dict[str, list[dict]]]) -> None:
+                latest, series = result
+                body.update(latest)
+                body_history.update(series)
+
+            run("body_composition", fetch_body, merge_body)
+            # 成员昵称单独读取；失败不影响体脂秤读数，设备名退回 subUser 前缀。
+            run("body_members", self.client.weight_members,
+                lambda members: body_names.update(members))
 
         if not days and not body and not workouts and failures:
             raise UpdateFailed("; ".join(failures))
@@ -177,4 +200,6 @@ class HuaweiHealthCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "latest_session": workouts[-1] if workouts else None,
             "window_days": window_days,
             "body": body,
+            "body_history": body_history,
+            "body_names": body_names,
         }

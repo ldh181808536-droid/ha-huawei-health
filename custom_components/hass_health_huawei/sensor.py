@@ -438,11 +438,13 @@ class HuaweiHealthSensor(HuaweiHealthEntity, SensorEntity):
         self._body_metric = BODY_METRICS.get(description.key)
         if person:
             short = person[:8]
+            # 优先用云端多用户配置里的昵称（如“沅宝”），取不到再退回 subUser 前缀。
+            member_name = (data.body_names or {}).get(person) or f"Huawei Scale {short}"
             self._attr_unique_id = (
                 f"{data.entry.entry_id}_body_{short}_{description.key}")
             self._attr_device_info = DeviceInfo(
                 identifiers={(DOMAIN, f"{data.entry.entry_id}_scale_{short}")},
-                name=f"Huawei Scale {short}",
+                name=member_name,
                 manufacturer="Huawei",
                 model="Body Fat Scale",
                 entry_type=DeviceEntryType.SERVICE,
@@ -471,6 +473,10 @@ class HuaweiHealthSensor(HuaweiHealthEntity, SensorEntity):
                 "measured_at": entry.get("measured_at"),
                 "device_code": entry.get("device_code"),
             }
+            if self._body_metric == "weight":
+                # 近 N 天体重点（每天最后一次称重），供看板画体重变化曲线。
+                attrs["history"] = (self._data.body_history or {}).get(
+                    self._person, [])
             if self._person:
                 attrs["sub_user"] = self._person
             return attrs

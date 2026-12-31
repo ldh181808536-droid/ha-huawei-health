@@ -36,7 +36,16 @@ HUAWEI ID 账号，每 180 天用浏览器登录一次即可。支持多账号�
 > 名为 `Huawei Scale <subUser 前 8 位>` 的设备及同款 16 个 `body_*` 传感器，
 > 后续新成员第一次上秤后也会自动补建。未归属访客（`subUser = -1`）忽略。
 > 成员设备的名称可在 HA 设备页直接改（设备名变更会同步到实体显示名）。
-> 选项里填了某个成员的 `subUser` 则退化为只保留该成员的体脂秤数据。
+> 选项里填了某个成员的 `subUser`，则只保留该成员的体脂秤数据。
+>
+> **2.4.0：成员真实姓名 + 近 6 个月体重曲线。** 家庭成员设备的名称改为从云端
+> 个人资料 `POST /profile/user/getUserProfile`（`profileType=0`）的
+> `customDefine["custom.weight_multi_userinfo_base"]` 解出——它是 gzip 压缩的
+> JSON 数组，每项的 `UUID` 即称重记录的 `subUser`，`name` 即 App「家庭空间」
+> 里的成员昵称；取不到时退回 `Huawei Scale <subUser 前 8 位>`。称重回溯天数默认
+> 改为 183 天（约 6 个月），体重传感器新增 `history` 属性：按天去重
+> （同一天取最后一次称重）的 `[{"t": epoch_ms, "w": kg}]` 列表，看板可用
+> `apexcharts-card` 的 `data_generator` 直接画近 6 个月体重变化曲线。
 
 ---
 

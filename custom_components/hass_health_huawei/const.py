@@ -91,7 +91,13 @@ READ_PATHS: Final = {
     "health_data": "/dataQuery/health/getHealthData",
     "sync_versions": "/dataQuery/common/getSyncVersions",
     "bind_devices": "/profile/device/getBindDevice",
+    "user_profile": "/profile/user/getUserProfile",
 }
+
+# 体脂秤的多家庭成员配置藏在个人资料的 customDefine 里：
+# custom.weight_multi_userinfo_base 是 gzip 压缩的 JSON 数组（每个元素又是
+# JSON 字符串），字段 UUID 就是称重记录里的 subUser，name 是成员昵称。
+BODY_MEMBERS_KEY: Final = "custom.weight_multi_userinfo_base"
 
 # getHealthStat/getHealthData 的 type id，按应答中 samplePoint 的键命名。
 HEALTH_TYPES: Final = {7: "heart_rate", 9: "professional_sleep", 11: "stress",
@@ -123,10 +129,11 @@ BODY_FIELDS: Final = {
     "heartRate": "body_heart_rate",
     "impedance": "impedance",
 }
-# 称重不是每天都做，回溯太短会一直读不到数；默认看最近 90 天。
-DEFAULT_BODY_DAYS: Final = 90
+# 称重不是每天都做，回溯太短会一直读不到数；默认看最近 183 天（约 6 个月），
+# 同时用于看板上的近 6 个月体重曲线。
+DEFAULT_BODY_DAYS: Final = 183
 MIN_BODY_DAYS: Final = 7
-MAX_BODY_DAYS: Final = 365
+MAX_BODY_DAYS: Final = 400
 # *ByTime 端点的 sportTypes。5 是手机/手环自动记录的逐分钟步行轨迹
 # （覆盖全天，因此不算一次锻炼），6/7/8 是睡眠片段。
 # 14 会出现在数据中但应用从不为其命名，因此读作 unknown。

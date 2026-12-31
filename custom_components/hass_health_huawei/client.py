@@ -34,6 +34,7 @@ from .const import (
     AUTHORIZE_PATH,
     BAD_HUID_CODE,
     BODY_FIELDS,
+    BODY_MEMBERS_KEY,
     BODY_SAMPLE_KEY,
     BODY_TYPE,
     BY_TIME_WINDOW_DAYS,
@@ -643,6 +644,11 @@ class HuaweiHealthClient:
     def bind_devices(self) -> dict:
         return self.post(READ_PATHS["bind_devices"], {})
 
+    def weight_members(self) -> dict[str, str]:
+        """体脂秤的多家庭成员昵称：{subUser(UUID): name}。"""
+        response = self.post(READ_PATHS["user_profile"], {"profileType": 0})
+        return parse_weight_members(response)
+
     def _by_time_range(self, fetch: Callable[[int, int], dict], start: int,
                        end: int) -> list[dict]:
         """按允许的 <=10 天窗口，在 YYYYMMDD 范围上执行 *ByTime 查询。"""
@@ -996,3 +1002,61 @@ def latest_body_metrics(records: Iterable[dict]) -> dict[str, dict[str, dict]]:
                     "device_code": record.get("device_code"),
                 }
     return latest
+
+
+def body_weight_series(records: Iterable[dict]) -> dict[str, list[dict]]:
+    """按成员分组的体重曲线点：``{sub_user: [{"t": epoch_ms, "w": kg}, ...]}``。
+
+    同一天多次上秤只保留最后一次，避免同一横坐标上叠点。
+    """
+    by_day: dict[str, dict[str, dict]] = {}
+    for record in records:
+        weight = record.get("weight")
+        stamp = record.get("timestamp")
+        if weight is None or stamp is None:
+            continue
+        person = str(record.get("sub_user") or "")
+        day = str(record.get("date") or stamp.date().isoformat())
+        by_day.setdefault(person, {})[day] = {
+            "t": int(stamp.timestamp() * 1000),
+            "w": weight,
+        }
+    return {person: [days[day] for day in sorted(days)]
+            for person, days in by_day.items()}
+
+
+def parse_weight_members(profile: dict) -> dict[str, str]:
+    """从 /profile/user/getUserProfile 的响应里解出家庭成员昵称。
+
+    ``customDefine["custom.weight_multi_userinfo_base"]`` 是 gzip 压缩的 JSON
+    数组（外层字符串把原始字节按 latin-1 塞进 JSON），数组每项又是一个 JSON
+    字符串，含 UUID（即称重记录的 subUser）和 name。
+    """
+    if not isinstance(profile, dict):
+        return {}
+    custom = profile.get("customDefine")
+    if not isinstance(custom, dict):
+        return {}
+    raw = custom.get(BODY_MEMBERS_KEY)
+    if not raw:
+        return {}
+    try:
+        blob = raw.encode("latin-1", "ignore") if isinstance(raw, str) else bytes(raw)
+        text = gzip.decompress(blob).decode("utf-8")
+        items = json.loads(text)
+    except (UnicodeError, OSError, ValueError):
+        return {}
+    members: dict[str, str] = {}
+    for item in items or []:
+        if isinstance(item, str):
+            try:
+                item = json.loads(item)
+            except ValueError:
+                continue
+        if not isinstance(item, dict):
+            continue
+        uuid = str(item.get("UUID") or "").strip()
+        name = str(item.get("name") or "").strip()
+        if uuid and name:
+            members[uuid] = name
+    return members
