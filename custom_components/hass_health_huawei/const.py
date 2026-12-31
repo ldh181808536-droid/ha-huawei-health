@@ -96,6 +96,37 @@ READ_PATHS: Final = {
 # getHealthStat/getHealthData 的 type id，按应答中 samplePoint 的键命名。
 HEALTH_TYPES: Final = {7: "heart_rate", 9: "professional_sleep", 11: "stress",
                        12: "exercise_intensity"}
+
+# ── 体脂秤（华为/荣耀体脂秤）──────────────────────────────────────────────
+# getHealthData 的 type 8 = WEIGHT_BODYFAT_BROAD：每条记录一个采样点，
+# value 是一段 JSON 字符串（体重、BMI、体脂率、肌肉量、水分、骨盐量等）。
+# 实测 90 天内有 16 条记录，字段在基础/完整体成分两类记录之间变化：
+# 基础记录只有 bodyWeight/bmi/height/impedance，完整记录才带全部成分字段。
+BODY_TYPE: Final = 8
+BODY_SAMPLE_KEY: Final = "WEIGHT_BODYFAT_BROAD"
+# 云端字段名 -> 集成内部指标名。skeletalMusclelMass 里的多余 l 是云端的拼写。
+BODY_FIELDS: Final = {
+    "bodyWeight": "weight",
+    "bmi": "bmi",
+    "bodyFatRate": "body_fat_rate",
+    "bodyFat": "body_fat_mass",
+    "muscleMass": "muscle_mass",
+    "skeletalMusclelMass": "skeletal_muscle_mass",
+    "moistureRate": "moisture_rate",
+    "moisture": "moisture_mass",
+    "boneSalt": "bone_salt",
+    "visceralFatLevel": "visceral_fat_level",
+    "basalMetabolism": "basal_metabolism",
+    "proteinRate": "protein_rate",
+    "bodyScore": "body_score",
+    "bodyAge": "body_age",
+    "heartRate": "body_heart_rate",
+    "impedance": "impedance",
+}
+# 称重不是每天都做，回溯太短会一直读不到数；默认看最近 90 天。
+DEFAULT_BODY_DAYS: Final = 90
+MIN_BODY_DAYS: Final = 7
+MAX_BODY_DAYS: Final = 365
 # *ByTime 端点的 sportTypes。5 是手机/手环自动记录的逐分钟步行轨迹
 # （覆盖全天，因此不算一次锻炼），6/7/8 是睡眠片段。
 # 14 会出现在数据中但应用从不为其命名，因此读作 unknown。
@@ -130,6 +161,9 @@ CONF_WORKOUT_DAYS: Final = "workout_days"
 CONF_UPDATE_INTERVAL: Final = "update_interval"
 CONF_ENABLE_WORKOUTS: Final = "enable_workouts"
 CONF_ENABLE_HEALTH: Final = "enable_health_metrics"
+CONF_ENABLE_BODY: Final = "enable_body_composition"
+CONF_BODY_DAYS: Final = "body_days"
+CONF_BODY_SUB_USER: Final = "body_sub_user"
 CONF_REGION: Final = "region"
 CONF_CODE: Final = "code"
 

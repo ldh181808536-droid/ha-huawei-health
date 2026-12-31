@@ -42,8 +42,11 @@ from .client import (
 )
 from .const import (
     CONF_ACCESS_TOKEN,
+    CONF_BODY_DAYS,
+    CONF_BODY_SUB_USER,
     CONF_CODE,
     CONF_DEVICE_CODE,
+    CONF_ENABLE_BODY,
     CONF_ENABLE_HEALTH,
     CONF_ENABLE_WORKOUTS,
     CONF_EXPIRES_AT,
@@ -56,12 +59,15 @@ from .const import (
     CONF_UID,
     CONF_UPDATE_INTERVAL,
     CONF_WORKOUT_DAYS,
+    DEFAULT_BODY_DAYS,
     DEFAULT_HISTORY_DAYS,
     DEFAULT_REGION,
     DEFAULT_UPDATE_INTERVAL,
     DEFAULT_WORKOUT_DAYS,
     DOMAIN,
+    MAX_BODY_DAYS,
     MAX_HISTORY_DAYS,
+    MIN_BODY_DAYS,
     MIN_HISTORY_DAYS,
     REGIONS,
 )
@@ -242,7 +248,12 @@ class HuaweiHealthOptionsFlow(OptionsFlowWithReload):
                 CONF_WORKOUT_DAYS: int(user_input[CONF_WORKOUT_DAYS]),
                 CONF_ENABLE_WORKOUTS: bool(user_input[CONF_ENABLE_WORKOUTS]),
                 CONF_ENABLE_HEALTH: bool(user_input[CONF_ENABLE_HEALTH]),
+                CONF_ENABLE_BODY: bool(user_input[CONF_ENABLE_BODY]),
+                CONF_BODY_DAYS: int(user_input[CONF_BODY_DAYS]),
             }
+            sub_user = str(user_input.get(CONF_BODY_SUB_USER) or "").strip()
+            if sub_user:
+                options[CONF_BODY_SUB_USER] = sub_user
             device_code = user_input.get(CONF_DEVICE_CODE)
             if device_code:
                 options[CONF_DEVICE_CODE] = int(device_code)
@@ -250,6 +261,8 @@ class HuaweiHealthOptionsFlow(OptionsFlowWithReload):
         current = self.config_entry.options
         days = vol.All(vol.Coerce(int),
                        vol.Range(min=MIN_HISTORY_DAYS, max=MAX_HISTORY_DAYS))
+        body_days = vol.All(vol.Coerce(int),
+                            vol.Range(min=MIN_BODY_DAYS, max=MAX_BODY_DAYS))
         return self.async_show_form(
             step_id="init",
             data_schema=vol.Schema({
@@ -269,6 +282,13 @@ class HuaweiHealthOptionsFlow(OptionsFlowWithReload):
                              default=current.get(CONF_ENABLE_WORKOUTS, True)): bool,
                 vol.Optional(CONF_ENABLE_HEALTH,
                              default=current.get(CONF_ENABLE_HEALTH, True)): bool,
+                vol.Optional(CONF_ENABLE_BODY,
+                             default=current.get(CONF_ENABLE_BODY, True)): bool,
+                vol.Optional(CONF_BODY_DAYS,
+                             default=current.get(CONF_BODY_DAYS,
+                                                 DEFAULT_BODY_DAYS)): body_days,
+                vol.Optional(CONF_BODY_SUB_USER,
+                             default=current.get(CONF_BODY_SUB_USER, "")): cv.string,
                 vol.Optional(CONF_DEVICE_CODE,
                              default=current.get(CONF_DEVICE_CODE) or 0): cv.positive_int,
             }))

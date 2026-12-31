@@ -33,6 +33,9 @@ from .const import (
     AUTH_FAILED_CODES,
     AUTHORIZE_PATH,
     BAD_HUID_CODE,
+    BODY_FIELDS,
+    BODY_SAMPLE_KEY,
+    BODY_TYPE,
     BY_TIME_WINDOW_DAYS,
     CODE_INVALID_CODE,
     DEFAULT_REGION,
@@ -692,6 +695,27 @@ class HuaweiHealthClient:
         response = self.health_stat(start, end, types=types)
         return health_series(response, tz)
 
+    def body_records(self, days: int = 90, *, today: date | None = None,
+                     tz: tzinfo | None = None,
+                     sub_user: str | None = None) -> list[dict]:
+        """体脂秤记录（getHealthData type 8），按时间升序返回归一化读数。
+
+        getHealthData 同样受 10 天窗口限制，所以按 day_windows 分块；
+        该端点的 dataId 恒为 0，不能沿用 _by_time_range 的 dataId 去重。
+        体成分按自然人（subUser）区分：None/空 = 本人，其他哈希 = 家庭共享成员。
+        """
+        end_day = today or date.today()
+        end = day_int(end_day)
+        start = day_int(end_day - timedelta(days=max(days, 1) - 1))
+        raw_records: list[dict] = []
+        for window_start, window_end in day_windows(start, end):
+            response = self.health_data(window_start, window_end, type_id=BODY_TYPE)
+            for rows in (response.get("data") or {}).values():
+                for record in rows or []:
+                    if isinstance(record, dict):
+                        raw_records.append(record)
+        return body_measurements(raw_records, tz=tz, sub_user=sub_user)
+
 
 # ── 响应整形 ────────────────────────────────────────────────────────────
 
@@ -870,3 +894,95 @@ def _stamp(ms: float | None) -> datetime | None:
     if not ms:
         return None
     return datetime.fromtimestamp(ms / 1000, tz=timezone.utc)
+
+
+# ── 体脂秤（type 8 / WEIGHT_BODYFAT_BROAD）──────────────────────────────
+
+# 不属于体成分、但会出现在 body_measurements 行里的辅助键。
+_BODY_META_KEYS = frozenset(
+    {"timestamp", "date", "measured_at", "sub_user", "device_code"})
+
+
+def body_measurements(records: Iterable[dict], *, tz: tzinfo | None = None,
+                      sub_user: str | None = None) -> list[dict]:
+    """把 type 8 的原始记录展开成按时间升序的体脂秤读数。
+
+    每条记录通常只有一个 ``WEIGHT_BODYFAT_BROAD`` 采样点，``value`` 是 JSON
+    字符串；早年/不完整的记录只带 bodyWeight、bmi、height、impedance，
+    完整称重才带 bodyFatRate、muscleMass、moisture 等全部成分字段。
+    """
+    wanted = (sub_user or "").strip()
+    out: list[dict] = []
+    seen: set[Any] = set()
+    for record in records:
+        if not isinstance(record, dict):
+            continue
+        owner = record.get("subUser")
+        # 云端用空的 subUser 标记本人记录；-1 是未归属的访客称重。
+        owner_key = "" if owner in (None, "", -1, "-1") else str(owner)
+        if owner_key != wanted:
+            continue
+        record_id = record.get("recordId")
+        for point in record.get("samplePoints") or []:
+            if not isinstance(point, dict):
+                continue
+            key = str(point.get("key") or "")
+            if key != BODY_SAMPLE_KEY and not key.startswith("WEIGHT"):
+                continue
+            raw = point.get("value")
+            try:
+                values = json.loads(raw) if isinstance(raw, str) else dict(raw or {})
+            except (TypeError, ValueError):
+                continue
+            if not isinstance(values, dict):
+                continue
+            stamp_ms = (to_float(point.get("startTime"))
+                        or to_float(record.get("startTime")))
+            stamp = _stamp(stamp_ms)
+            if stamp is None:
+                continue
+            dedupe = (record_id, owner_key, stamp_ms, key)
+            if record_id is not None and dedupe in seen:
+                continue
+            seen.add(dedupe)
+            local = stamp.astimezone(tz) if tz else stamp.astimezone()
+            row: dict[str, Any] = {
+                "timestamp": stamp,
+                "date": local.date().isoformat(),
+                "measured_at": local.strftime("%Y-%m-%d %H:%M"),
+                "sub_user": owner_key or None,
+                "device_code": record.get("deviceCode"),
+            }
+            for cloud_key, name in BODY_FIELDS.items():
+                value = to_float(values.get(cloud_key))
+                if value is not None:
+                    row[name] = round(value, 2)
+            if len(row) > len(_BODY_META_KEYS):
+                out.append(row)
+    out.sort(key=lambda item: item["timestamp"])
+    return out
+
+
+def latest_body_metrics(records: Iterable[dict]) -> dict[str, dict]:
+    """每个体成分指标各自最近一次有效读数。
+
+    同一次称重里并非每项都有值（基础记录缺体脂率等），所以按字段分别
+    取最新，而不是整体取最后一条记录。
+    """
+    latest: dict[str, dict] = {}
+    for record in records:
+        stamp = record.get("timestamp")
+        if stamp is None:
+            continue
+        for name, value in record.items():
+            if name in _BODY_META_KEYS or value is None:
+                continue
+            previous = latest.get(name)
+            if previous is None or stamp >= previous["timestamp"]:
+                latest[name] = {
+                    "value": value,
+                    "timestamp": stamp,
+                    "measured_at": record.get("measured_at"),
+                    "device_code": record.get("device_code"),
+                }
+    return latest

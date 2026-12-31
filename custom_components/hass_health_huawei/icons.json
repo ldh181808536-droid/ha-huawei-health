@@ -87,6 +87,54 @@
       },
       "relogin_in": {
         "default": "mdi:account-clock"
+      },
+      "body_weight": {
+        "default": "mdi:scale-bathroom"
+      },
+      "body_bmi": {
+        "default": "mdi:human-male-height"
+      },
+      "body_fat_rate": {
+        "default": "mdi:water-percent"
+      },
+      "body_fat_mass": {
+        "default": "mdi:weight"
+      },
+      "body_muscle_mass": {
+        "default": "mdi:arm-flex"
+      },
+      "body_skeletal_muscle_mass": {
+        "default": "mdi:arm-flex-outline"
+      },
+      "body_moisture_rate": {
+        "default": "mdi:water-percent"
+      },
+      "body_moisture_mass": {
+        "default": "mdi:water"
+      },
+      "body_bone_salt": {
+        "default": "mdi:bone"
+      },
+      "body_visceral_fat_level": {
+        "default": "mdi:stomach"
+      },
+      "body_basal_metabolism": {
+        "default": "mdi:fire"
+      },
+      "body_protein_rate": {
+        "default": "mdi:food-drumstick"
+      },
+      "body_score": {
+        "default": "mdi:star-circle"
+      },
+      "body_age": {
+        "default": "mdi:calendar-account"
+      },
+      "body_heart_rate": {
+        "default": "mdi:heart-pulse"
+      },
+      "body_impedance": {
+        "default": "mdi:lightning-bolt"
       }
     }
   }

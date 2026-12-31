@@ -36,6 +36,7 @@ async def async_get_config_entry_diagnostics(
     snapshot = (data.coordinator.data if data is not None else None) or {}
     sessions = snapshot.get("sessions") or []
     days = snapshot.get("days") or {}
+    body = snapshot.get("body") or {}
 
     return {
         "entry": {
@@ -56,5 +57,7 @@ async def async_get_config_entry_diagnostics(
             "sessions": len(sessions),
             "window_days": snapshot.get("window_days"),
             "metrics": sorted({key for row in days.values() for key in row}),
+            "body_metrics": sorted(body),
+            "body_latest": {key: value.get("value") for key, value in body.items()},
         },
     }

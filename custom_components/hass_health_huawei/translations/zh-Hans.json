@@ -134,6 +134,54 @@
       },
       "relogin_in": {
         "name": "距需重新登录（天）"
+      },
+      "body_weight": {
+        "name": "体重"
+      },
+      "body_bmi": {
+        "name": "BMI"
+      },
+      "body_fat_rate": {
+        "name": "体脂率"
+      },
+      "body_fat_mass": {
+        "name": "体脂量"
+      },
+      "body_muscle_mass": {
+        "name": "肌肉量"
+      },
+      "body_skeletal_muscle_mass": {
+        "name": "骨骼肌量"
+      },
+      "body_moisture_rate": {
+        "name": "水分率"
+      },
+      "body_moisture_mass": {
+        "name": "水分量"
+      },
+      "body_bone_salt": {
+        "name": "骨盐量"
+      },
+      "body_visceral_fat_level": {
+        "name": "内脏脂肪等级"
+      },
+      "body_basal_metabolism": {
+        "name": "基础代谢"
+      },
+      "body_protein_rate": {
+        "name": "蛋白质率"
+      },
+      "body_score": {
+        "name": "身体得分"
+      },
+      "body_age": {
+        "name": "身体年龄"
+      },
+      "body_heart_rate": {
+        "name": "体脂秤心率"
+      },
+      "body_impedance": {
+        "name": "生物电阻抗"
       }
     }
   },
@@ -153,7 +201,10 @@
           "workout_days": "回溯多少天查找运动记录",
           "enable_workouts": "轮询运动记录（getSportsDataByTime）",
           "enable_health_metrics": "轮询心率、睡眠和压力（getHealthStat）",
-          "device_code": "单个设备的 deviceCode（0 = 整个账号）"
+          "device_code": "单个设备的 deviceCode（0 = 整个账号）",
+          "enable_body_composition": "轮询体脂秤数据（getHealthData type 8）",
+          "body_days": "回溯多少天查找称重记录",
+          "body_sub_user": "家庭成员 subUser（留空 = 本人）"
         },
         "data_description": {
           "update_interval": "低于 5 分钟没有意义：App 云端只有在手表或手机同步时才会更新。",
@@ -161,7 +212,10 @@
           "workout_days": "运动记录按 10 天窗口读取（云端硬性限制），30 天即三次请求。",
           "device_code": "/profile/device/getBindDevice 可列出 deviceCode。填入手表的 deviceCode 后，日统计仅限该设备。",
           "enable_workouts": "如果从不记录运动，可关闭：能省掉最慢的一次请求。",
-          "enable_health_metrics": "如果没有测量心率或睡眠的设备，可关闭。"
+          "enable_health_metrics": "如果没有测量心率或睡眠的设备，可关闭。",
+          "enable_body_composition": "华为/荣耀体脂秤的体重与体成分；没有体脂秤可关闭。",
+          "body_days": "称重不是每天都有；体成分按 10 天窗口读取，90 天即九次请求。",
+          "body_sub_user": "只用于家庭共享成员：填 App 里该成员的 subUser 标识；留空只显示本人的称重。"
         }
       }
     }

@@ -18,6 +18,7 @@ from homeassistant.const import (
     EntityCategory,
     UnitOfEnergy,
     UnitOfLength,
+    UnitOfMass,
     UnitOfTime,
 )
 from homeassistant.core import HomeAssistant
@@ -35,6 +36,11 @@ PARALLEL_UPDATES = 0
 UNIT_STEPS: str = "steps"
 UNIT_BPM: str = "bpm"
 UNIT_SCORE: str = "score"
+UNIT_BMI: str = "kg/m²"
+UNIT_LEVEL: str = "level"
+UNIT_KCAL_DAY: str = "kcal/d"
+UNIT_OHM: str = "Ω"
+UNIT_YEARS: str = "years"
 
 
 @dataclass(kw_only=True)
@@ -118,6 +124,31 @@ def activity_name(data: HuaweiHealthData) -> str | None:
 def _days_left(data: HuaweiHealthData) -> float | None:
     deadline = data.tokens.refresh_expires_at
     return None if not deadline else round((deadline - time.time()) / 86400, 1)
+
+
+def body_value(metric: str) -> Callable[[HuaweiHealthData], Any]:
+    """体脂秤某项指标的数值；每项各自取最近一次有效读数。"""
+
+    def get(data: HuaweiHealthData) -> Any:
+        entry = data.body.get(metric)
+        return None if entry is None else entry.get("value")
+
+    return get
+
+
+def body_attributes(metric: str) -> Callable[[HuaweiHealthData], dict[str, Any]]:
+    """该项读数的称重时间——体脂率等只在完整称重里出现，可能比体重旧。"""
+
+    def get(data: HuaweiHealthData) -> dict[str, Any]:
+        entry = data.body.get(metric)
+        if not entry:
+            return {}
+        return {
+            "measured_at": entry.get("measured_at"),
+            "device_code": entry.get("device_code"),
+        }
+
+    return get
 
 
 def _token_dates(data: HuaweiHealthData) -> dict[str, Any]:
@@ -289,6 +320,91 @@ DESCRIPTIONS: tuple[HuaweiSensorDescription, ...] = (
         value=lambda data: len(data.sessions),
         attributes=lambda data: {
             "window_days": (data.coordinator.data or {}).get("window_days")}),
+    # ── 体脂秤：华为/荣耀体脂秤（getHealthData type 8）──────────────────────
+    HuaweiSensorDescription(
+        key="body_weight", translation_key="body_weight",
+        device_class=SensorDeviceClass.WEIGHT,
+        native_unit_of_measurement=UnitOfMass.KILOGRAMS,
+        suggested_display_precision=1, state_class=SensorStateClass.MEASUREMENT,
+        value=body_value("weight"), attributes=body_attributes("weight")),
+    HuaweiSensorDescription(
+        key="body_bmi", translation_key="body_bmi",
+        native_unit_of_measurement=UNIT_BMI,
+        suggested_display_precision=1, state_class=SensorStateClass.MEASUREMENT,
+        value=body_value("bmi"), attributes=body_attributes("bmi")),
+    HuaweiSensorDescription(
+        key="body_fat_rate", translation_key="body_fat_rate",
+        native_unit_of_measurement=PERCENTAGE,
+        suggested_display_precision=1, state_class=SensorStateClass.MEASUREMENT,
+        value=body_value("body_fat_rate"), attributes=body_attributes("body_fat_rate")),
+    HuaweiSensorDescription(
+        key="body_fat_mass", translation_key="body_fat_mass",
+        native_unit_of_measurement=UnitOfMass.KILOGRAMS,
+        suggested_display_precision=2, state_class=SensorStateClass.MEASUREMENT,
+        value=body_value("body_fat_mass"), attributes=body_attributes("body_fat_mass")),
+    HuaweiSensorDescription(
+        key="body_muscle_mass", translation_key="body_muscle_mass",
+        native_unit_of_measurement=UnitOfMass.KILOGRAMS,
+        suggested_display_precision=1, state_class=SensorStateClass.MEASUREMENT,
+        value=body_value("muscle_mass"), attributes=body_attributes("muscle_mass")),
+    HuaweiSensorDescription(
+        key="body_skeletal_muscle_mass", translation_key="body_skeletal_muscle_mass",
+        native_unit_of_measurement=UnitOfMass.KILOGRAMS,
+        suggested_display_precision=1, state_class=SensorStateClass.MEASUREMENT,
+        value=body_value("skeletal_muscle_mass"),
+        attributes=body_attributes("skeletal_muscle_mass")),
+    HuaweiSensorDescription(
+        key="body_moisture_rate", translation_key="body_moisture_rate",
+        native_unit_of_measurement=PERCENTAGE,
+        suggested_display_precision=1, state_class=SensorStateClass.MEASUREMENT,
+        value=body_value("moisture_rate"), attributes=body_attributes("moisture_rate")),
+    HuaweiSensorDescription(
+        key="body_moisture_mass", translation_key="body_moisture_mass",
+        native_unit_of_measurement=UnitOfMass.KILOGRAMS,
+        suggested_display_precision=2, state_class=SensorStateClass.MEASUREMENT,
+        value=body_value("moisture_mass"), attributes=body_attributes("moisture_mass")),
+    HuaweiSensorDescription(
+        key="body_bone_salt", translation_key="body_bone_salt",
+        native_unit_of_measurement=UnitOfMass.KILOGRAMS,
+        suggested_display_precision=2, state_class=SensorStateClass.MEASUREMENT,
+        value=body_value("bone_salt"), attributes=body_attributes("bone_salt")),
+    HuaweiSensorDescription(
+        key="body_visceral_fat_level", translation_key="body_visceral_fat_level",
+        native_unit_of_measurement=UNIT_LEVEL,
+        suggested_display_precision=1, state_class=SensorStateClass.MEASUREMENT,
+        value=body_value("visceral_fat_level"),
+        attributes=body_attributes("visceral_fat_level")),
+    HuaweiSensorDescription(
+        key="body_basal_metabolism", translation_key="body_basal_metabolism",
+        native_unit_of_measurement=UNIT_KCAL_DAY,
+        suggested_display_precision=0, state_class=SensorStateClass.MEASUREMENT,
+        value=body_value("basal_metabolism"),
+        attributes=body_attributes("basal_metabolism")),
+    HuaweiSensorDescription(
+        key="body_protein_rate", translation_key="body_protein_rate",
+        native_unit_of_measurement=PERCENTAGE,
+        suggested_display_precision=1, state_class=SensorStateClass.MEASUREMENT,
+        value=body_value("protein_rate"), attributes=body_attributes("protein_rate")),
+    HuaweiSensorDescription(
+        key="body_score", translation_key="body_score",
+        native_unit_of_measurement=UNIT_SCORE,
+        suggested_display_precision=0, state_class=SensorStateClass.MEASUREMENT,
+        value=body_value("body_score"), attributes=body_attributes("body_score")),
+    HuaweiSensorDescription(
+        key="body_age", translation_key="body_age",
+        native_unit_of_measurement=UNIT_YEARS,
+        suggested_display_precision=0, state_class=SensorStateClass.MEASUREMENT,
+        value=body_value("body_age"), attributes=body_attributes("body_age")),
+    HuaweiSensorDescription(
+        key="body_heart_rate", translation_key="body_heart_rate",
+        native_unit_of_measurement=UNIT_BPM, state_class=SensorStateClass.MEASUREMENT,
+        entity_registry_enabled_default=False,
+        value=body_value("body_heart_rate"), attributes=body_attributes("body_heart_rate")),
+    HuaweiSensorDescription(
+        key="body_impedance", translation_key="body_impedance",
+        native_unit_of_measurement=UNIT_OHM, state_class=SensorStateClass.MEASUREMENT,
+        entity_registry_enabled_default=False,
+        value=body_value("impedance"), attributes=body_attributes("impedance")),
     # ── 会话健康度：那个告诉你何时需要重新登录的数字 ──────────────────────
     HuaweiSensorDescription(
         key="relogin_in", translation_key="relogin_in",

@@ -134,6 +134,54 @@
       },
       "relogin_in": {
         "name": "Re-login due in days"
+      },
+      "body_weight": {
+        "name": "Weight"
+      },
+      "body_bmi": {
+        "name": "BMI"
+      },
+      "body_fat_rate": {
+        "name": "Body fat rate"
+      },
+      "body_fat_mass": {
+        "name": "Body fat mass"
+      },
+      "body_muscle_mass": {
+        "name": "Muscle mass"
+      },
+      "body_skeletal_muscle_mass": {
+        "name": "Skeletal muscle mass"
+      },
+      "body_moisture_rate": {
+        "name": "Moisture rate"
+      },
+      "body_moisture_mass": {
+        "name": "Moisture mass"
+      },
+      "body_bone_salt": {
+        "name": "Bone salt"
+      },
+      "body_visceral_fat_level": {
+        "name": "Visceral fat level"
+      },
+      "body_basal_metabolism": {
+        "name": "Basal metabolism"
+      },
+      "body_protein_rate": {
+        "name": "Protein rate"
+      },
+      "body_score": {
+        "name": "Body score"
+      },
+      "body_age": {
+        "name": "Body age"
+      },
+      "body_heart_rate": {
+        "name": "Scale heart rate"
+      },
+      "body_impedance": {
+        "name": "Impedance"
       }
     }
   },
@@ -153,7 +201,10 @@
           "workout_days": "How many days back to look for workouts",
           "enable_workouts": "Poll workouts (getSportsDataByTime)",
           "enable_health_metrics": "Poll heart rate, sleep and stress (getHealthStat)",
-          "device_code": "deviceCode of one device (0 = whole account)"
+          "device_code": "deviceCode of one device (0 = whole account)",
+          "enable_body_composition": "Poll body scale data (getHealthData type 8)",
+          "body_days": "How many days back to look for weigh-ins",
+          "body_sub_user": "Family member subUser (empty = self)"
         },
         "data_description": {
           "update_interval": "Below 5 minutes is pointless: the app cloud only moves when a watch or phone syncs.",
@@ -161,7 +212,10 @@
           "workout_days": "Workouts are read in 10-day windows (a hard cloud limit), so 30 days is three requests.",
           "device_code": "/profile/device/getBindDevice lists the codes. Setting a watch's code restricts the daily totals to that device.",
           "enable_workouts": "Turn off if you never record workouts: it drops the slowest request.",
-          "enable_health_metrics": "Turn off if no device measures heart rate or sleep."
+          "enable_health_metrics": "Turn off if no device measures heart rate or sleep.",
+          "enable_body_composition": "Weight and body composition from a Huawei/Honor body-fat scale; turn off if you have none.",
+          "body_days": "Weigh-ins are not daily; body composition is read in 10-day windows, so 90 days is nine requests.",
+          "body_sub_user": "For family-shared members only: paste the member's subUser id from the app; empty shows only your own weigh-ins."
         }
       }
     }

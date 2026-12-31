@@ -23,13 +23,18 @@ from .client import (
     HuaweiHealthClient,
     Tokens,
     daily_totals,
+    latest_body_metrics,
 )
 from .const import (
+    CONF_BODY_DAYS,
+    CONF_BODY_SUB_USER,
+    CONF_ENABLE_BODY,
     CONF_ENABLE_HEALTH,
     CONF_ENABLE_WORKOUTS,
     CONF_HISTORY_DAYS,
     CONF_UPDATE_INTERVAL,
     CONF_WORKOUT_DAYS,
+    DEFAULT_BODY_DAYS,
     DEFAULT_HISTORY_DAYS,
     DEFAULT_UPDATE_INTERVAL,
     DEFAULT_WORKOUT_DAYS,
@@ -71,6 +76,11 @@ class HuaweiHealthData:
     @property
     def sessions(self) -> list[dict]:
         return (self.coordinator.data or {}).get("sessions") or []
+
+    @property
+    def body(self) -> dict[str, dict]:
+        """体脂秤各体成分指标的最近一次读数（metric -> value/timestamp/...）。"""
+        return (self.coordinator.data or {}).get("body") or {}
 
 
 class HuaweiHealthCoordinator(DataUpdateCoordinator[dict[str, Any]]):
@@ -146,7 +156,18 @@ class HuaweiHealthCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
             run("workouts", fetch_sessions, lambda rows: workouts.extend(rows))
 
-        if not days and failures:
+        body: dict[str, dict] = {}
+        if entry.options.get(CONF_ENABLE_BODY, True):
+            body_days = int(entry.options.get(CONF_BODY_DAYS) or DEFAULT_BODY_DAYS)
+            sub_user = str(entry.options.get(CONF_BODY_SUB_USER) or "").strip() or None
+
+            def fetch_body() -> dict[str, dict]:
+                return latest_body_metrics(self.client.body_records(
+                    body_days, today=today, tz=tz, sub_user=sub_user))
+
+            run("body_composition", fetch_body, lambda metrics: body.update(metrics))
+
+        if not days and not body and not workouts and failures:
             raise UpdateFailed("; ".join(failures))
         workouts.sort(key=lambda session: session["start"])
         return {
@@ -154,4 +175,5 @@ class HuaweiHealthCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "sessions": workouts,
             "latest_session": workouts[-1] if workouts else None,
             "window_days": window_days,
+            "body": body,
         }

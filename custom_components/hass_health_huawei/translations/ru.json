@@ -134,6 +134,54 @@
       },
       "relogin_in": {
         "name": "Повторный вход через, дней"
+      },
+      "body_weight": {
+        "name": "Вес"
+      },
+      "body_bmi": {
+        "name": "ИМТ"
+      },
+      "body_fat_rate": {
+        "name": "Процент жира"
+      },
+      "body_fat_mass": {
+        "name": "Масса жира"
+      },
+      "body_muscle_mass": {
+        "name": "Мышечная масса"
+      },
+      "body_skeletal_muscle_mass": {
+        "name": "Масса скелетных мышц"
+      },
+      "body_moisture_rate": {
+        "name": "Процент воды"
+      },
+      "body_moisture_mass": {
+        "name": "Масса воды"
+      },
+      "body_bone_salt": {
+        "name": "Костная соль"
+      },
+      "body_visceral_fat_level": {
+        "name": "Уровень висцерального жира"
+      },
+      "body_basal_metabolism": {
+        "name": "Базовый метаболизм"
+      },
+      "body_protein_rate": {
+        "name": "Процент белка"
+      },
+      "body_score": {
+        "name": "Оценка тела"
+      },
+      "body_age": {
+        "name": "Возраст тела"
+      },
+      "body_heart_rate": {
+        "name": "Пульс на весах"
+      },
+      "body_impedance": {
+        "name": "Импеданс"
       }
     }
   },
@@ -153,7 +201,10 @@
           "workout_days": "За сколько дней искать тренировки",
           "enable_workouts": "Опрашивать тренировки (getSportsDataByTime)",
           "enable_health_metrics": "Опрашивать пульс, сон и стресс (getHealthStat)",
-          "device_code": "deviceCode конкретного устройства (0 — весь аккаунт)"
+          "device_code": "deviceCode конкретного устройства (0 — весь аккаунт)",
+          "enable_body_composition": "Опрашивать данные весов (getHealthData type 8)",
+          "body_days": "За сколько дней искать взвешивания",
+          "body_sub_user": "subUser члена семьи (пусто = сам пользователь)"
         },
         "data_description": {
           "update_interval": "Чаще 5 минут смысла нет: облако приложения обновляется синхронизацией с часами или телефоном.",
@@ -161,7 +212,10 @@
           "workout_days": "Тренировки берутся окнами по 10 дней (жесточающий лимит облака), поэтому 30 дней — это три запроса.",
           "device_code": "Список deviceCode отдаёт /profile/device/getBindDevice. Если указать устройство часов, суточные суммы придут только по нему.",
           "enable_workouts": "Отключи, если часами не пользуешься: уберёт самый медленный запрос.",
-          "enable_health_metrics": "Отключи, если нет устройства, измеряющего пульс или сон."
+          "enable_health_metrics": "Отключи, если нет устройства, измеряющего пульс или сон.",
+          "enable_body_composition": "Вес и состав тела с весов Huawei/Honor; отключите, если весов нет.",
+          "body_days": "Взвешивания бывают не каждый день; состав тела читается окнами по 10 дней, 90 дней — девять запросов.",
+          "body_sub_user": "Только для членов семьи: вставьте subUser из приложения; пусто — только ваши взвешивания."
         }
       }
     }
