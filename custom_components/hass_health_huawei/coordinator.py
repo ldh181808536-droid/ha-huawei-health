@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import random
 from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Any
@@ -101,19 +102,26 @@ class HuaweiHealthCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry,
                  client: HuaweiHealthClient, tokens: Tokens) -> None:
+        base_minutes = int(entry.options.get(CONF_UPDATE_INTERVAL)
+                           or DEFAULT_UPDATE_INTERVAL.total_seconds() // 60)
+        self._base_interval_seconds = max(base_minutes, 5) * 60
         super().__init__(
             hass,
             _LOGGER,
             config_entry=entry,
             name=DOMAIN,
-            update_interval=timedelta(
-                minutes=int(entry.options.get(CONF_UPDATE_INTERVAL)
-                            or DEFAULT_UPDATE_INTERVAL.total_seconds() // 60)),
+            update_interval=self._random_interval(),
         )
         self.client = client
         self.tokens = tokens
 
+    def _random_interval(self) -> timedelta:
+        """在基准间隔的 70%~150% 之间随机取值，避免每天固定时间轮询。"""
+        base = self._base_interval_seconds
+        return timedelta(seconds=max(300, random.randint(int(base * 0.7), int(base * 1.5))))
+
     async def _async_update_data(self) -> dict[str, Any]:
+        self.update_interval = self._random_interval()
         try:
             return await self.hass.async_add_executor_job(self._gather)
         except HuaweiAuthError as err:
